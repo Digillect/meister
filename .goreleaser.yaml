@@ -1,0 +1,44 @@
+version: 2
+project_name: meister
+
+builds:
+  - main: ./cmd/meister
+    binary: meister
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    ignore:
+      - goos: darwin
+        goarch: amd64
+    flags: [-trimpath]
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+
+archives:
+  - formats: [tar.gz]
+    files: [LICENSE.txt, README.md]
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+dockers_v2:
+  - images:
+      - ghcr.io/digillect/meister
+    platforms: [linux/amd64, linux/arm64]
+    tags:
+      - '{{ .Version }}'
+      - '{{ if not .IsSnapshot }}{{ .Major }}.{{ .Minor }}{{ end }}'
+      - '{{ if not .IsSnapshot }}{{ .Major }}{{ end }}'
+      - '{{ if not .IsSnapshot }}latest{{ end }}'
+    labels:
+      org.opencontainers.image.source: https://github.com/Digillect/meister
+      org.opencontainers.image.version: '{{ .Version }}'
+      org.opencontainers.image.revision: '{{ .FullCommit }}'
+      org.opencontainers.image.licenses: MIT
+
+release:
+  github:
+    owner: Digillect
+    name: meister
