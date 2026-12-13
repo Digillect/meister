@@ -115,6 +115,42 @@ meister collect --results results --output components.yaml
 
 The result filename `<component>.json` and the repository path `<namespace>/<component>/<image>` must each fit in 255 bytes. The registry host and tag are not part of the path limit.
 
+### Reading a saved plan without jq
+
+`targets` and `image` validate one component plan without a checkout, Docker or Registry access. This checks internal consistency, not provenance or freshness; still run `verify` before collecting results.
+
+```sh
+meister targets --plan plan.json --action reuse --format json
+meister image api --plan plan.json                     # whole record as JSON
+meister image api --plan plan.json --field target
+meister image api --plan plan.json --field metadata.packages --format json
+meister image api --plan plan.json --field 'metadata.app\.name'
+```
+
+`targets` lists image **names** alphabetically, one per line. Omit `--action` for all images or select `build` or `reuse`. No matches is success with zero bytes of text or `[]` in JSON mode.
+
+`image NAME --field PATH` prints strings without quotes, numbers and booleans as text, followed by a newline. Use `--format json` to preserve types, including `null`, arrays and objects (these three are errors in text mode). Without `--field` only JSON is supported. Paths traverse object keys, not array indices. Separate non-empty keys with dots; use `\.` for a literal dot and `\\` for a backslash. Missing fields (including `digest` on a build), unknown images and invalid plans fail in either format without partial output.
+
+Example GitLab CI job using `plan.json` from a `plan` job. With `api` set to `build` and `worker` to `reuse`, only `api` reaches the project packager. With all images reused, the packager never runs. Treat values as data: quote arguments, never use `eval`, and validate project-specific inputs in the packager.
+
+```yaml
+package:
+  needs: [plan]
+  script:
+    - |
+      set -eu
+      meister targets --plan plan.json --action build > build-names.txt
+      if [ ! -s build-names.txt ]; then
+        echo 'All images reused; skipping packaging'
+      else
+        while IFS= read -r name; do
+          target=$(meister image "$name" --plan plan.json --field target)
+          assembly=$(meister image "$name" --plan plan.json --field metadata.assembly)
+          ./ci/package-image "$name" "$target" "$assembly" </dev/null
+        done < build-names.txt
+      fi
+```
+
 ### Version inputs
 
 `version.inputs` adds Git paths relative to the declaration directory. `version.variables` names required, non-secret environment values. The `component-v1` recipe hashes sorted Git tree records, the normalized declaration and variable values (RFC 8785), and the fixed platform. Numeric metadata must preserve its decimal value through canonicalization; quote high-precision pins as strings. Normalized paths are relative to the Git root. A symlink contributes its own Git entry, never the target contents. Symlink declarations, LFS pointers and submodules in build inputs are rejected. See the [byte-level test vector](internal/project/snapshot_test.go).

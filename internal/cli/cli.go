@@ -18,6 +18,8 @@ const usage = `meister <command> [options]
   describe [name]     Show normalized declarations
   version [name]      Compute component versions
   plan [name]         Decide which images to build or reuse
+  targets             List image names from a saved plan
+  image NAME          Read an image record or field from a saved plan
   verify              Check a plan and produce one result
   collect             Assemble all results into components.yaml
 Use meister <command> --help for options, or meister --version for the CLI version.
@@ -27,6 +29,7 @@ type options struct {
 	command, commit, name     string
 	format, output            string
 	plan, built               string
+	action, field             string
 	results, application, ref string
 	run                       release.Run
 	help                      bool
@@ -36,8 +39,22 @@ func (o *options) flags() (*pflag.FlagSet, error) {
 	fs := pflag.NewFlagSet(o.command, pflag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	fs.BoolVarP(&o.help, "help", "h", false, "show options")
-	fs.StringVar(&o.commit, "commit", "HEAD", "Git revision")
 	fs.StringVar(&o.output, "output", "", "new file (default stdout)")
+
+	if o.command == "targets" || o.command == "image" {
+		fs.StringVar(&o.plan, "plan", "", "single component plan (required)")
+		fs.StringVar(&o.format, "format", "text", "text or json")
+
+		if o.command == "targets" {
+			fs.StringVar(&o.action, "action", "", "filter by build or reuse (default all)")
+		} else {
+			fs.StringVar(&o.field, "field", "", `dotted field path (escape dots with \.); omit for full JSON record`)
+		}
+
+		return fs, nil
+	}
+
+	fs.StringVar(&o.commit, "commit", "HEAD", "Git revision")
 
 	switch o.command {
 	case "components", "describe", "version":
@@ -67,6 +84,14 @@ func (o *options) flags() (*pflag.FlagSet, error) {
 }
 
 func (o *options) validate(fs *pflag.FlagSet) error {
+	if fs.Changed("format") && o.format != "text" && o.format != "json" {
+		return fmt.Errorf("expected text or json")
+	}
+
+	if o.command == "targets" || o.command == "image" {
+		return o.validateQuery(fs)
+	}
+
 	if !fs.Changed("registry") {
 		o.run.Registry = os.Getenv("MEISTER_REGISTRY")
 	}
@@ -86,10 +111,6 @@ func (o *options) validate(fs *pflag.FlagSet) error {
 		return fmt.Errorf("unexpected arguments")
 	}
 
-	if fs.Changed("format") && o.format != "text" && o.format != "json" {
-		return fmt.Errorf("expected text or json")
-	}
-
 	if fs.Changed("jobs") && o.run.Jobs < 1 {
 		return fmt.Errorf("jobs must be positive")
 	}
@@ -102,6 +123,10 @@ func (o *options) validate(fs *pflag.FlagSet) error {
 }
 
 func (o options) execute(ctx context.Context) ([]byte, error) {
+	if o.command == "targets" || o.command == "image" {
+		return o.query()
+	}
+
 	snapshot, err := project.Discover(o.commit)
 	if err != nil {
 		return nil, err

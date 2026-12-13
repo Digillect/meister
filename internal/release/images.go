@@ -133,24 +133,17 @@ func (r Run) validate(p Plan, built map[string]string) error {
 	count := 0
 
 	for k, m := range images {
-		t := p.Images[k]
-		if t.Target != h.target(k) || !reflect.DeepEqual(m, t.Metadata) {
-			return fmt.Errorf("%s/%s: wrong target or metadata", h.Component, k)
+		t, ok := p.Images[k]
+		if !ok || !reflect.DeepEqual(m, t.Metadata) {
+			return fmt.Errorf("%s/%s: missing image or wrong metadata", h.Component, k)
 		}
 
-		switch t.Action {
-		case "build":
+		if t.Action == "build" {
 			count++
 
-			if t.Digest != "" || !oci.ValidDigest(built[k]) {
-				return fmt.Errorf("%s/%s: expected digest only in built file", h.Component, k)
+			if !oci.ValidDigest(built[k]) {
+				return fmt.Errorf("%s/%s: expected digest in built file", h.Component, k)
 			}
-		case "reuse":
-			if !oci.ValidDigest(t.Digest) {
-				return fmt.Errorf("%s/%s: missing reuse digest", h.Component, k)
-			}
-		default:
-			return fmt.Errorf("%s/%s: invalid action", h.Component, k)
 		}
 	}
 
@@ -162,7 +155,7 @@ func (r Run) validate(p Plan, built map[string]string) error {
 }
 
 func (r Run) Verify(ctx context.Context, planPath, builtPath string) (Result, error) {
-	p, e := loadPlan(planPath)
+	p, e := LoadPlan(planPath)
 	if e != nil {
 		return Result{}, e
 	}

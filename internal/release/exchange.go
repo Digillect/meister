@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/Digillect/meister/internal/oci"
 	"github.com/Digillect/meister/internal/project"
 	jcs "github.com/cyberphone/json-canonicalization/go/src/webpki.org/jsoncanonicalizer"
 	"golang.org/x/sys/unix"
@@ -150,13 +151,44 @@ func decodeArtifact(path string, b []byte, dst any) error {
 	return nil
 }
 
-func loadPlan(path string) (Plan, error) {
+// LoadPlan validates a single plan in isolation. Only Verify binds it to
+// the checkout, expected registry and published images.
+func LoadPlan(path string) (Plan, error) {
 	var p Plan
 	if path == "" {
 		return p, errors.New("--plan is required")
 	}
 
-	e := read(path, &p)
+	if err := read(path, &p); err != nil {
+		return Plan{}, err
+	}
 
-	return p, e
+	if p.Schema != 1 || !project.ValidName(p.Component) || len(p.Component)+len(".json") > 255 ||
+		!project.ValidCommit(p.Commit) || !oci.ValidDigest("sha256:"+p.Version) ||
+		p.Platform != project.Platform || len(p.Images) == 0 {
+		return Plan{}, fmt.Errorf("%s: invalid plan header or empty image set", path)
+	}
+
+	if err := oci.Validate(p.Registry); err != nil {
+		return Plan{}, fmt.Errorf("%s: %w", path, err)
+	}
+
+	_, namespace, _ := strings.Cut(p.Registry, "/")
+	for name, t := range p.Images {
+		if !project.ValidName(name) || len(namespace)+len(p.Component)+len(name)+2 > 255 ||
+			t.Target != p.target(name) || t.Metadata == nil {
+			return Plan{}, fmt.Errorf("%s: invalid plan entry for image %q", path, name)
+		}
+
+		if !project.ValidMetadataNumbers(t.Metadata) {
+			return Plan{}, fmt.Errorf("%s: invalid numeric metadata for image %q", path, name)
+		}
+
+		valid := t.Action == "build" && t.Digest == "" || t.Action == "reuse" && oci.ValidDigest(t.Digest)
+		if !valid {
+			return Plan{}, fmt.Errorf("%s: invalid action or digest for image %q", path, name)
+		}
+	}
+
+	return p, nil
 }

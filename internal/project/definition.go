@@ -75,6 +75,30 @@ func canonicalNumber(raw string) (json.Number, bool) {
 	return json.Number(text), true
 }
 
+// ValidMetadataNumbers applies the declaration's precision rules to JSON
+// metadata decoded with UseNumber, including values nested in arrays.
+func ValidMetadataNumbers(value any) bool {
+	switch v := value.(type) {
+	case json.Number:
+		_, ok := canonicalNumber(v.String())
+		return ok
+	case map[string]any:
+		for _, item := range v {
+			if !ValidMetadataNumbers(item) {
+				return false
+			}
+		}
+	case []any:
+		for _, item := range v {
+			if !ValidMetadataNumbers(item) {
+				return false
+			}
+		}
+	}
+
+	return true
+}
+
 // Walk nodes before decoding: YAML merge keys, aliases and implicit coercions
 // would otherwise change the set or type of inputs silently.
 func value(n *yaml.Node) (any, error) {

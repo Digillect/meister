@@ -24,7 +24,7 @@ func TestStrictArtifacts(t *testing.T) {
 			t.Fatal(e)
 		}
 
-		if _, e := loadPlan("plan"); e == nil {
+		if _, e := LoadPlan("plan"); e == nil {
 			t.Errorf("accepted %s", s)
 		}
 	}
