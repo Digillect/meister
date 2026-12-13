@@ -1,0 +1,11 @@
+{
+  "buildx.build.warnings": [],
+  "reports": {
+    "containerimage.config.digest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "containerimage.digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+  },
+  "worker": {
+    "buildx.build.ref": "builder/node/ref",
+    "containerimage.digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "component": "backend",
+  "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "registry": "registry.example.invalid/team",
+  "platform": "linux/amd64",
+  "images": {
+    "worker": {
+      "action": "build",
+      "target": "registry.example.invalid/team/backend/worker:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "metadata": {"assembly": "Example.Worker"}
+    },
+    "api": {
+      "action": "reuse",
+      "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "target": "registry.example.invalid/team/backend/api:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "metadata": {}
+    },
+    "reports": {
+      "action": "build",
+      "target": "registry.example.invalid/team/backend/reports:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "metadata": {"assembly": "Example.Reports", "with_fonts": true, "options": {"level": 2}}
+    }
+  }
+}
