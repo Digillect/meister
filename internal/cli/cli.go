@@ -20,6 +20,8 @@ const usage = `meister <command> [options]
   plan [name]         Decide which images to build or reuse
   targets             List image names from a saved plan
   image NAME          Read an image record or field from a saved plan
+  bake generate       Generate Buildx Bake targets from a plan and template
+  bake extract        Extract published digests from Buildx metadata
   verify              Check a plan and produce one result
   collect             Assemble all results into components.yaml
 Use meister <command> --help for options, or meister --version for the CLI version.
@@ -174,6 +176,10 @@ func Run(ctx context.Context, args []string, stdout io.Writer) error {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
 		_, err := io.WriteString(stdout, usage)
 		return err
+	}
+
+	if args[0] == "bake" {
+		return runBake(args[1:], stdout)
 	}
 
 	o := options{command: args[0]}

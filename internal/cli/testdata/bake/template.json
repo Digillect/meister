@@ -1,0 +1,16 @@
+{
+  "defaults": {
+    "context": "./publish/{{image}}",
+    "dockerfile": "Dockerfile",
+    "args": {"ASSEMBLY": "{{metadata.assembly}}", "FONTS": "false"},
+    "labels": {"example.role": "service", "example.name": "{{image}}"}
+  },
+  "images": {
+    "reports": {
+      "dockerfile": "Dockerfile.reports",
+      "target": "runtime",
+      "args": {"FONTS": "{{metadata.with_fonts}}", "LEVEL": "{{metadata.options.level}}"},
+      "labels": {"example.role": "reports"}
+    }
+  }
+}

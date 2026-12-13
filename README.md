@@ -151,6 +151,51 @@ package:
       fi
 ```
 
+### Docker Buildx Bake
+
+`meister bake generate` writes a Bake JSON file for the `build` images in a single component plan. `meister bake extract` converts a successful Bake run's metadata to the digest map consumed by `verify`. Both commands work without Git, Docker or registry access. They check consistency, not authenticity: use trusted plans, templates and build inputs. Only the project runs Docker and pushes images.
+
+Example `template.json` (see also the [complete fixtures](internal/cli/testdata/bake)):
+
+```json
+{
+  "defaults": {
+    "context": "./publish/{{image}}",
+    "dockerfile": "Dockerfile",
+    "args": {"ASSEMBLY": "{{metadata.assembly}}"}
+  },
+  "images": {
+    "reports": {"target": "runtime", "args": {"FONTS": "{{metadata.with_fonts}}"}}
+  }
+}
+```
+
+- `images` keys must belong to the plan. Per-image `context`, `dockerfile` and `target` (Dockerfile stage) replace defaults; string maps `args` and `labels` merge by key. Without overrides, Bake uses `.` and `Dockerfile`. Only these five options are accepted. The plan owns the target name, tag, platform and OCI version/revision labels. The two optional Meister identity labels are reserved too.
+- Only effective string values of `build` targets are expanded. Use `{{image}}` or `{{metadata.path.to.key}}` for a string, number or boolean. Missing values, nulls, arrays and objects fail. No shell, environment lookup or recursive expansion; HCL template introducers are escaped for Bake.
+- `--print-count` requires `--output` and prints the number of targets only after writing the file. Zero means **skip Bake**. `extract` then accepts no metadata and writes `{}`. Otherwise every build target needs a valid `containerimage.digest`; missing, duplicate or extra targets (including reused images) fail without partial output. Buildx's `buildx.build.*` fields are not targets.
+
+GitLab CI example for a runner with Meister, Docker Buildx, registry credentials and prepared `publish/` directories. Use a fresh workspace. Never extract after a failed Bake run, even if it wrote metadata.
+
+```yaml
+package-backend:
+  script:
+    - |
+      set -eu
+      meister plan backend --output plan.json
+      count=$(meister bake generate --plan plan.json --template template.json \
+        --output bake.json --print-count)
+      if [ "$count" -gt 0 ]; then
+        docker buildx bake -f bake.json --push --provenance=false --sbom=false \
+          --metadata-file bake-metadata.json
+        meister bake extract --plan plan.json --metadata bake-metadata.json --output built.json
+      else
+        meister bake extract --plan plan.json --output built.json
+      fi
+      meister verify --plan plan.json --built built.json --output results/backend.json
+  artifacts:
+    paths: [results/backend.json]
+```
+
 ### Version inputs
 
 `version.inputs` adds Git paths relative to the declaration directory. `version.variables` names required, non-secret environment values. The `component-v1` recipe hashes sorted Git tree records, the normalized declaration and variable values (RFC 8785), and the fixed platform. Numeric metadata must preserve its decimal value through canonicalization; quote high-precision pins as strings. Normalized paths are relative to the Git root. A symlink contributes its own Git entry, never the target contents. Symlink declarations, LFS pointers and submodules in build inputs are rejected. See the [byte-level test vector](internal/project/snapshot_test.go).

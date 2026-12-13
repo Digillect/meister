@@ -186,22 +186,14 @@ func TestRelease(t *testing.T) {
 	collect := []string{"collect", "--results", "results"}
 	first := call(t, true, collect...)
 
-	// A project-side Bake adapter must ignore auxiliary keys and the config digest.
+	// Pass Bake's manifest digest directly to verify, not the config digest.
 	bake := `{
 		"worker":{"containerimage.digest":"` + worker + `","containerimage.config.digest":"` + api + `"},
 		"buildx.build.warnings":[]
 	}`
 
-	var metadata struct {
-		Worker struct {
-			Digest string `json:"containerimage.digest"`
-		} `json:"worker"`
-	}
-	if err := json.Unmarshal([]byte(bake), &metadata); err != nil {
-		t.Fatal(err)
-	}
-
-	write(t, "bake-built", `{"worker":"`+metadata.Worker.Digest+`"}`)
+	write(t, "metadata.json", bake)
+	call(t, true, "bake", "extract", "--plan", "plan.json", "--metadata", "metadata.json", "--output", "bake-built")
 	call(
 		t,
 		true,
