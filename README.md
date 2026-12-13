@@ -215,10 +215,10 @@ Tests create temporary Git repositories and a local in-memory registry. The snap
 
 ## Publishing releases
 
-The [release workflow](.github/workflows/release.yml) runs on pushes of stable `vMAJOR.MINOR.PATCH` tags, not branches or prerelease tags. It runs `go vet` and race-enabled tests before publishing with the repository's `GITHUB_TOKEN`. Only the publish job requests `contents: write` and `packages: write`. Restrict creation of release tags to trusted maintainers.
+The [release workflow](.github/workflows/release.yml) runs on pushes of stable `vMAJOR.MINOR.PATCH` tags and release candidate tags such as `v2.0.0-rc-1`, not branch pushes. It runs `go vet` and race-enabled tests before publishing with the repository's `GITHUB_TOKEN`. Only the publish job requests `contents: write` and `packages: write`. Restrict creation of release tags to trusted maintainers.
 
 - GitHub Releases receives Linux amd64/arm64 and macOS arm64 archives and `checksums.txt` (SHA-256).
-- GHCR receives one multi-platform image. For example, `v2.0.0` publishes `ghcr.io/digillect/meister` with tags `2.0.0`, `2.0`, `2` and `latest`. Each release updates the moving aliases; publish stable versions in order.
+- GHCR receives one multi-platform image. For example, `v2.0.0` publishes `ghcr.io/digillect/meister` with tags `2.0.0`, `2.0`, `2` and `latest`. Only stable releases update the moving aliases; publish stable versions in order. A release candidate such as `v2.0.0-rc-1` is marked as a GitHub prerelease and publishes only the `2.0.0-rc-1` image tag.
 
 **First publication:** GitHub creates new container packages as private by default. An organization administrator or package admin must open [the Meister package](https://github.com/orgs/Digillect/packages/container/meister) → **Package settings** → **Change visibility** → **Public** and confirm, subject to organization policy. This is separate from repository visibility. If a package already exists, grant `Digillect/meister` write access under **Manage Actions access**. Verify anonymous pulls with a clean Docker configuration after changing visibility.
 

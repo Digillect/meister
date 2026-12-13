@@ -29,9 +29,9 @@ dockers_v2:
     platforms: [linux/amd64, linux/arm64]
     tags:
       - '{{ .Version }}'
-      - '{{ if not .IsSnapshot }}{{ .Major }}.{{ .Minor }}{{ end }}'
-      - '{{ if not .IsSnapshot }}{{ .Major }}{{ end }}'
-      - '{{ if not .IsSnapshot }}latest{{ end }}'
+      - '{{ if and (not .IsSnapshot) (not .Prerelease) }}{{ .Major }}.{{ .Minor }}{{ end }}'
+      - '{{ if and (not .IsSnapshot) (not .Prerelease) }}{{ .Major }}{{ end }}'
+      - '{{ if and (not .IsSnapshot) (not .Prerelease) }}latest{{ end }}'
     labels:
       org.opencontainers.image.source: https://github.com/Digillect/meister
       org.opencontainers.image.version: '{{ .Version }}'
@@ -39,6 +39,7 @@ dockers_v2:
       org.opencontainers.image.licenses: MIT
 
 release:
+  prerelease: auto
   github:
     owner: Digillect
     name: meister
